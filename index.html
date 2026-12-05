@@ -1,1469 +1,321 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Knot.ai — Inference for AI agents, built in India</title>
-<meta name="description" content="Agents pause constantly, and the model forgets the conversation across the gap. We're building the inference layer that keeps it, on Indian GPUs, billed in rupees.">
+<title>Knot AI — Inference that remembers your agents</title>
+<meta name="description" content="Knot AI is an inference layer for long-running AI agents, hosted on GPUs in India. Agents pause between steps. Knot keeps their place.">
 <link rel="canonical" href="https://knotai.cloud/">
-<meta name="theme-color" content="#FCFCFA">
+<meta name="color-scheme" content="dark light">
 
-<!-- icons: the knot mark loses its rays below ~32px, so 32 is the
-     smallest bitmap shipped and browsers downscale from there -->
 <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="knot-logo.png" sizes="512x512" type="image/png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-<!-- Open Graph -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Knot.ai">
+<meta property="og:site_name" content="Knot AI">
 <meta property="og:url" content="https://knotai.cloud/">
-<meta property="og:title" content="Knot.ai — Your agent pays twice for the same conversation">
-<meta property="og:description" content="Every time an agent pauses, the model forgets where it was and reads the whole conversation again. We're building the layer that stops that.">
+<meta property="og:title" content="Knot AI — Inference that remembers your agents">
+<meta property="og:description" content="An inference layer for long-running AI agents, hosted on GPUs in India.">
 <meta property="og:image" content="https://knotai.cloud/og-image.png">
-<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Knot.ai — Your agent pays twice for the same conversation.">
-<meta property="og:locale" content="en_US">
-
-<!-- Twitter/X -->
+<meta property="og:image:alt" content="Knot AI — Inference that remembers your agents.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Knot.ai — Your agent pays twice for the same conversation">
-<meta name="twitter:description" content="Every time an agent pauses, the model forgets where it was and reads the whole conversation again. We're building the layer that stops that.">
+<meta name="twitter:title" content="Knot AI — Inference that remembers your agents">
+<meta name="twitter:description" content="An inference layer for long-running AI agents, hosted on GPUs in India.">
 <meta name="twitter:image" content="https://knotai.cloud/og-image.png">
-<meta name="twitter:image:alt" content="Knot.ai — Your agent pays twice for the same conversation.">
-<!-- The LCP image. Preloaded so the fetch starts while the head is still
-     parsing rather than when the parser reaches <picture> further down. -->
-<link rel="preload" as="image" type="image/webp" fetchpriority="high"
-      imagesrcset="hero-780.webp 780w, hero-1280.webp 1280w, hero-1440.webp 1440w, hero-1920.webp 1920w"
-      imagesizes="100vw">
-<link rel="preconnect" href="https://app.cal.com">
-<link rel="dns-prefetch" href="https://app.cal.com">
+
+<!-- Set the theme before first paint so there is no flash. Saved choice
+     wins; otherwise follow the system setting; dark if neither is known. -->
+<script>
+(function(){
+  var t=null;
+  try{t=localStorage.getItem('theme')}catch(e){}
+  if(t!=='light'&&t!=='dark')
+    t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';
+  document.documentElement.setAttribute('data-theme',t);
+})();
+</script>
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-/* ── tokens ─────────────────────────────────────────────────────────────
-   Values taken from knot-landing.svg (1440 x 4459 artboard).            */
 :root{
-  --bg:#FCFCFA;        /* page ground, a hair warm of white */
-  --bg-alt:#F5F4F1;    /* tinted sections */
-  --ink:#141414;       /* headings and emphasis */
-  --body:#4A4A4A;      /* body copy */
-  --grey-nav:#5D5D5D;
-  --grey-card:#898989;
-  --grey-italic:#818181;
-  --grey-foot:#8D8D8D;
-  --grey-link:#474747;
-  --grey-privacy:#5B5B5B;
-  --card-line:#E5E3DE;
-  /* Green, not a bright one. --green carries every accent red used to
-     (6.20:1 on --bg, so it clears AA for the 12px eyebrows); --green-dark
-     replaces pure black on filled buttons so they stay in the family;
-     --green-light is 2.28:1 on --bg and is therefore only ever a border
-     or a fill, never text. */
-  --green-dark:#15402B;
-  --green:#2B6B47;
-  --green-light:#6FB894;
-  --shadow:0 4px 4px rgba(0,0,0,.25);
-
-  /* One content column for the whole page. Everything — nav, hero, every
-     heading, every grid, both media frames — starts on its left edge. */
-  --col:1200px;
-  --pad:24px;          /* gutter inside the column */
-  --nav-h:72px;        /* pinned nav bar */
-  --gut:65px;          /* page gutter (mobile band only) */
-  --media-gut:38px;
-  --logo-h:38px;       /* model logo box */
-  --radius-media:44px;
-
-  --sec:clamp(88px, 9.5vw, 152px);   /* one gap between top-level sections */
-  --hair:#ECEAE5;      /* separator rule */
-
-  /* Five content sizes, and that is the whole scale: hero headline,
-     section heading, card heading, body, caption. Everything that used to
-     have its own size — hero sub, band copy, card body, captions under the
-     media — now maps onto one of these. --fs-nav and --fs-mono are nav and
-     footer chrome, deliberately outside the scale. */
-  --fs-h1:clamp(38px, 5.2vw, 68px);        /* the hero headline, nowhere else */
-  --fs-h2:clamp(20px, 1.6vw, 25px);        /* every section heading */
-  --fs-item:19px;                          /* step lines, rate names */
-  --fs-body:17px;
-  --fs-micro:12px;                         /* eyebrows, kickers, captions */
-  --fs-stat:clamp(44px, 5.2vw, 68px);      /* the evidence numerals, nowhere else */
-  --lh-body:27px;
-  --fs-nav:17px;
-  --fs-mono:13px;
-
-  /* ~70 characters per line, calibrated by measuring rendered lines —
-     Figtree's average glyph is far narrower than its "0", so the ch
-     value is well below the character count it yields. ch is relative
-     to each element's own font-size, so one token holds the measure at
-     every size on the page. */
-  --measure:46ch;
-
-  /* vertical rhythm: tight inside a block, generous between them */
-  --sp-eyebrow:10px;   /* eyebrow → heading */
-  --sp-head:12px;      /* heading → its paragraph */
-  --sp-para:20px;      /* paragraph → paragraph */
-  --sp-block:clamp(40px, 4.5vw, 64px);  /* statement -> the thing under it */
+  --bg:#FFFFFF; --fg:#1A1A17; --muted:rgba(26,26,23,.64);
+  --green:#0F4D2E; --soft:#F5F5F5; --line:#E5E5E5;
+  --serif:Newsreader,Georgia,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --side:220px;
 }
-
+[data-theme="dark"]{
+  --bg:#141512; --fg:#ECE8E1; --muted:rgba(236,232,225,.62);
+  --green:#5FBF8A; --soft:#1E1F1B; --line:#2A2B27;
+}
 *,*::before,*::after{box-sizing:border-box}
-/* so an anchor jump doesn't park a heading under the pinned nav */
-[id]{scroll-margin-top:calc(var(--nav-h) + 24px)}
-/* While the mobile menu is open the page behind it does not scroll. The
-   class goes on <html> as well as <body>: the scrolling element is the
-   document, so locking body alone leaves the page still scrollable. */
-html.menu-open,html.menu-open body{overflow:hidden}
-html{-webkit-text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+[id]{scroll-margin-top:32px}
 body{
-  margin:0;overflow-x:clip;
-  background:var(--bg);
-  color:var(--body);
-  font-family:"Figtree",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  font-size:16px;
-  line-height:1.35;
-  -webkit-font-smoothing:antialiased;
+  margin:0;background:var(--bg);color:var(--fg);
+  font-family:var(--serif);font-size:18px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;animation:in .5s ease-out both;
 }
-img,video{display:block;max-width:100%}
-a{color:inherit}
+@keyframes in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+a{color:var(--green);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+::selection{background:var(--green);color:var(--bg)}
 
-/* shared column — one left edge for every word on the page. The hero,
-   the reel and the datacentre photo deliberately sit outside it: images
-   run edge to edge, type never does. */
-.col,.nav,.hero-copy,.models,.tail{
-  max-width:var(--col);margin-inline:auto;padding-inline:var(--pad);
+/* ── sidebar ─────────────────────────────────────────────── */
+.side{
+  position:fixed;inset:0 auto 0 0;width:var(--side);z-index:20;
+  display:flex;flex-direction:column;padding:28px 16px 24px;
+  background:var(--bg);border-right:1px solid var(--line);
+  font-family:var(--sans);
 }
+.brand{display:inline-flex;align-items:center;gap:10px;padding:0 10px;text-decoration:none;color:var(--green)}
+.brand:hover{text-decoration:none}
+.mark{
+  display:block;width:26px;height:26px;background:var(--green);flex:none;
+  -webkit-mask:url(knot-logo.png) center/contain no-repeat;
+  mask:url(knot-logo.png) center/contain no-repeat;
+}
+.brand b{font-family:var(--serif);font-size:21px;font-weight:600;letter-spacing:-.02em}
+.menu{display:flex;flex-direction:column;flex:1;min-height:0}
+.menu ul{list-style:none;margin:36px 0 0;padding:0;display:grid;gap:2px}
+.menu li a{
+  display:flex;align-items:baseline;gap:10px;padding:8px 10px;border-radius:8px;
+  font-size:14px;line-height:1.3;color:var(--fg);text-decoration:none;
+}
+.menu li a i{font:normal 12px var(--mono);color:var(--green);min-width:2.2em}
+.menu li a:hover,.menu li a.on{background:var(--soft)}
+.menu li a:focus-visible{outline-offset:-2px}
+.book{margin:18px 10px 0;font-size:13px;color:var(--green)}
+.mode{
+  margin:auto 0 0 10px;align-self:flex-start;
+  padding:6px 12px;border:1px solid var(--line);border-radius:999px;
+  background:none;color:var(--fg);font:12px var(--mono);cursor:pointer;
+}
+.mode:hover{background:var(--soft)}
+.menu-btn,.top{display:none}
 
-/* ── nav ──────────────────────────────────────────────────────────── */
-/* three columns: logo | centred links | button.
-   The 1fr side tracks are equal, so the middle track is centred on the
-   viewport regardless of how wide the logo or the button are. */
-.nav{
-  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
-  /* Pinned the whole way down. It carries two states: transparent over
-     the dark photographs, solid over everything between them. Which one
-     is decided by an IntersectionObserver watching the dark sections,
-     not by a scroll offset, so it survives any change in section height. */
-  position:fixed;top:0;left:0;right:0;z-index:50;
-  height:var(--nav-h);
-}
-/* The nav itself is column-width, so its background needs to escape to
-   the full viewport. A pseudo-element does that without a wrapper. */
-.nav::before{
-  content:"";position:absolute;top:0;bottom:0;left:50%;
-  width:100vw;transform:translateX(-50%);z-index:-1;
-  background:rgba(252,252,250,.86);
-  -webkit-backdrop-filter:blur(14px) saturate(150%);
-  backdrop-filter:blur(14px) saturate(150%);
-  border-bottom:1px solid var(--hair);
-  opacity:0;transition:opacity .2s ease;
-}
-.nav.is-light::before{opacity:1}
-/* Dark state. Transparent is correct against the photographs, but copy
-   scrolls underneath the bar there — the hero headline and the closing
-   line both passed straight through the links. This is a scrim, not a
-   bar: darkening plus a blur at the top, both masked so they fade to
-   nothing by the nav's bottom edge and leave no visible boundary. */
-.nav::after{
-  content:"";position:absolute;top:0;bottom:0;left:50%;
-  width:100vw;transform:translateX(-50%);z-index:-1;
-  /* The stops are set by measurement: the nav's own text sits at the
-     vertical middle of the bar, so both the gradient and the mask have
-     to still be strong there — an early mask fade put white links back
-     on a white headline at 2.3:1. */
-  background:linear-gradient(to bottom,
-    rgba(0,0,0,.74) 0%, rgba(0,0,0,.62) 55%, rgba(0,0,0,.30) 82%, rgba(0,0,0,0) 100%);
-  -webkit-backdrop-filter:blur(12px);
-  backdrop-filter:blur(12px);
-  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 100%);
-  mask-image:linear-gradient(to bottom,#000 0%,#000 68%,transparent 100%);
-  transition:opacity .2s ease;
-}
-.nav.is-light::after{opacity:0}
-.nav .brand span,.nav .brand img,.navlinks a,.nav .chip{
-  transition:color .2s ease, background-color .2s ease,
-             border-color .2s ease, filter .2s ease;
-}
-/* light state: ink on off-white, and the glass pill becomes an outline */
-.nav.is-light .brand span{color:var(--ink)}
-.nav.is-light .brand img{filter:none}
-.nav.is-light .navlinks a{color:var(--grey-nav)}
-.nav.is-light .navlinks a:hover{color:var(--green)}
-.nav.is-light .chip{
-  background:transparent;
-  -webkit-backdrop-filter:none;backdrop-filter:none;
-  border-color:var(--ink);color:var(--ink);box-shadow:none;
-}
-.nav.is-light .chip:hover{background:var(--green-dark);border-color:var(--green-dark);color:#fff}
-
-.nav-right{grid-column:3;justify-self:end;display:flex;align-items:center;gap:10px}
-
-/* Menu toggle: only below 900px, where three links plus a button cannot
-   fit on one row. Two bars that cross into an X when open. */
-.nav-toggle{
-  display:none;width:44px;height:44px;padding:0;
-  align-items:center;justify-content:center;flex-direction:column;gap:6px;
-  background:none;border:0;cursor:pointer;
-}
-.nav-toggle span{
-  display:block;width:22px;height:2px;background:#fff;
-  transition:transform .28s ease, opacity .28s ease, background-color .2s ease;
-}
-.nav.is-light .nav-toggle span{background:var(--ink)}
-.nav-toggle[aria-expanded="true"] span:first-child{transform:translateY(4px) rotate(45deg)}
-.nav-toggle[aria-expanded="true"] span:last-child{transform:translateY(-4px) rotate(-45deg)}
-.brand{display:flex;align-items:center;gap:14px;text-decoration:none}
-.nav .brand{justify-self:start;min-width:0}
-.brand img{width:40px;height:40px}
-.brand span{font-size:27px;font-weight:700;letter-spacing:-.037em;color:var(--ink)}
-/* the mark is a dark PNG; over the photograph it has to be white */
-.nav .brand span{color:#fff}
-.nav .brand img{filter:brightness(0) invert(1)}
-.navlinks{display:flex;flex:none;gap:74.5px;justify-self:center;list-style:none;padding:0;margin:0}
-.navlinks a{color:#fff;text-decoration:none;font-size:var(--fs-nav);white-space:nowrap}
-.navlinks a:hover{color:var(--green-light)}
-
-/* ── "coming soon" tooltip ───────────────────────────────────────── */
-/* Built for the nav originally; the nav no longer needs it (Docs is gone
-   and Models & Pricing is a real link now), so it carries the pricing
-   rates instead. Hover or keyboard focus reveals it. */
-.soon{position:relative}
-.soon:focus-visible{outline:1px solid var(--green);outline-offset:6px;border-radius:3px}
-
-.soon-tip{
-  position:absolute;
-  top:calc(100% + 8px);
-  left:0;
-  white-space:nowrap;
-  padding:5px 9px;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:11px;
-  letter-spacing:.04em;
-  text-transform:uppercase;
-  color:#FCFCFA;
-  background:var(--green);
-  border-radius:4px;
-  opacity:0;
-  visibility:hidden;
-  pointer-events:none;
-  transform:translateY(-2px);
-  transition:opacity .18s ease, transform .18s ease, visibility .18s;
-}
-.soon-tip::before{                /* little arrow */
-  content:"";
-  position:absolute;
-  bottom:100%;
-  left:14px;
-  border:4px solid transparent;
-  border-bottom-color:var(--green);
-}
-.soon:hover .soon-tip,.soon:focus-visible .soon-tip{
-  opacity:1;
-  visibility:visible;
-  transform:translateY(0);
-}
-
-@media (prefers-reduced-motion:reduce){
-  .soon-tip{transition:none}
-}
-
-/* No hover on touch, so the label becomes inline text instead. */
-@media (hover:none), (max-width:720px){
-  .soon-tip{display:none}
-  .rate-n::after{
-    content:" · soon";
-    font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-    font-size:11px;letter-spacing:.06em;text-transform:uppercase;
-    color:var(--green);
-  }
-}
-
-.chip{
-  display:inline-flex;align-items:center;justify-content:center;
-  background:#fff;color:var(--ink);
-  border:1px solid #1C1C1C;border-radius:8px;
-  padding:10px 20px;
-  font:inherit;font-size:var(--fs-nav);font-weight:500;
-  text-decoration:none;white-space:nowrap;cursor:pointer;
-  transition:background-color .15s ease,color .15s ease;
-}
-.chip:hover{background:var(--green-dark);color:#fff}
-.nav .chip{grid-column:3;justify-self:end}
-
-/* ── waitlist modal ───────────────────────────────────────────────── */
-[hidden]{display:none!important}
-.modal{
-  position:fixed;inset:0;z-index:100;
-  display:flex;align-items:center;justify-content:center;padding:20px;
-}
-.modal::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.55)}
-.modal-panel{
-  position:relative;width:100%;max-width:440px;max-height:90vh;overflow:auto;
-  background:var(--bg);border-radius:16px;padding:36px 36px 32px;
-  box-shadow:0 12px 40px rgba(0,0,0,.28);
-}
-.modal-x{
-  position:absolute;top:12px;right:12px;width:32px;height:32px;
-  border:0;border-radius:50%;background:none;color:var(--grey-nav);
-  font-size:22px;line-height:1;cursor:pointer;
-}
-.modal-x:hover{background:var(--bg-alt);color:var(--ink)}
-.modal h2{font-size:22px}
-.modal p{margin:10px 0 0;font-size:16px;line-height:1.45;color:var(--grey-card)}
-.choice{display:grid;gap:12px;margin-top:24px}
-.choice .chip{width:100%;font-size:18px}
-.wl-form{display:grid;gap:12px}
-.wl-form input{
-  height:48px;padding:0 16px;font:inherit;font-size:16px;color:var(--ink);
-  background:#fff;border:1px solid var(--card-line);border-radius:8px;
-}
-.wl-form input::placeholder{color:var(--grey-foot)}
-.wl-form input:focus-visible{outline:2px solid var(--green);outline-offset:-2px}
-.wl-actions{display:flex;align-items:center;gap:8px;margin-top:6px}
-.wl-submit{
-  flex:1;height:46px;border:1px solid var(--ink);border-radius:8px;
-  background:var(--green-dark);color:#fff;font:inherit;font-size:17px;font-weight:600;cursor:pointer;
-}
-.wl-submit:hover{background:var(--green)}
-.wl-submit[disabled]{opacity:.6;cursor:default}
-.wl-back{
-  border:0;background:none;font:inherit;font-size:16px;
-  color:var(--grey-nav);cursor:pointer;padding:8px 10px;
-}
-.wl-back:hover{color:var(--ink)}
-.wl-err{color:#B00020!important;font-size:14px!important;margin-top:4px!important}
-.wl-hp{position:absolute!important;left:-9999px;width:1px;height:1px;overflow:hidden}
-@media (max-width:640px){
-  .modal-panel{padding:28px 22px 24px}
-  .modal h2{font-size:20px}
-}
-
-/* ── hero ────────────────────────────────────────────────────────── */
-/* Full screen, image first, nav floating on top of it. Everything in
-   here is white-on-dark; there is no half-way state. */
-.hero{
-  position:relative;isolation:isolate;overflow:hidden;
-  /* max(), not a bare 100svh: browser zoom shrinks the viewport in CSS
-     pixels while the text keeps its rem size, so a pure vh box gets
-     smaller exactly when its contents get bigger. The rem floor takes
-     over past roughly 150% zoom and the hero grows instead. */
-  min-height:max(100svh, 46rem);
-  display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
-  /* symmetric, so the copy sits on the hero's true centre line */
-  padding-block:7rem;
-}
-/* A 24px blurred frame of the photograph, inlined. It costs 0.2KB and
-   paints with the HTML, so the hero is never an empty box while the real
-   image is in flight. The <img> covers it the moment it decodes. */
-.hero-bg{
-  position:absolute;inset:0;z-index:0;
-  background-image:url("data:image/webp;base64,UklGRpgAAABXRUJQVlA4IIwAAABQBACdASoYAA0APslSo0snpKMhsAgA8BkJbACdMoMYAEk10fh99E+mZCZwAP7sVcKhFz1Joq2gnnGCeKzuZggaZKIbFVv/iKBPjTaqacdOqQKNXJF+P95E9t15saE/CQdFL3xEw+xmw1blOvbyjdvxHHDlwFf1T/Bxa6y5SMFyw7W+KwP9TkaTRAAAAA==");
-  background-size:cover;background-position:center;
-}
-.hero-bg img{width:100%;height:100%;object-fit:cover;object-position:center}
-/* Below 900px the copy spans nearly the full width, so the tree cannot be
-   in frame and clear of the text at the same time. Panning the crop left
-   takes it out of frame rather than letting the subline run across it. */
-@media (max-width:900px){
-  .hero-bg img{object-position:40% center}
-}
-/* Three gradients, each doing one job, so the photograph keeps its
-   colour everywhere none of them is needed:
-   1 a thin wash under the nav, 2 the dark mass under the copy at the
-   bottom-left, 3 a gentle left-hand lift. The middle and the right of
-   the frame are untouched. */
-.hero-bg::after{
-  content:"";position:absolute;inset:0;
-  background:
-    linear-gradient(to bottom,    rgba(0,0,0,.60) 0%, rgba(0,0,0,.36) 13%, rgba(0,0,0,0) 29%),
-    linear-gradient(to top right, rgba(0,0,0,.80) 0%, rgba(0,0,0,.50) 36%, rgba(0,0,0,0) 82%),
-    linear-gradient(to right,     rgba(0,0,0,.58) 0%, rgba(0,0,0,.26) 48%, rgba(0,0,0,0) 80%);
-}
-/* Below 900px the copy fills the width, so a diagonal has nowhere to
-   fade — and the eyebrow sits high in the block, which a purely
-   bottom-weighted wash starves. The mobile gradient is taller and
-   flatter for both reasons. */
-@media (max-width:900px){
-  .hero-bg::after{
-    background:
-      linear-gradient(to bottom, rgba(0,0,0,.48) 0%, rgba(0,0,0,0) 16%),
-      linear-gradient(to top,    rgba(0,0,0,.80) 0%, rgba(0,0,0,.62) 52%,
-                                 rgba(0,0,0,.38) 80%, rgba(0,0,0,.13) 100%);
-  }
-}
-.hero-copy{position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:flex-start}
-
-.eyebrow{
-  display:inline-block;margin:0;
-  padding:6px 14px;border-radius:999px;
-  font-size:11px;letter-spacing:.12em;line-height:1.2;text-transform:uppercase;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  background:rgba(255,255,255,.12);
-  -webkit-backdrop-filter:blur(14px) saturate(160%);
-  backdrop-filter:blur(14px) saturate(160%);
-  border:1px solid rgba(255,255,255,.35);
-  color:#fff;
-}
+/* ── main ────────────────────────────────────────────────── */
+main{margin-left:var(--side);padding:56px 24px 0}
+.col{max-width:660px;margin-inline:auto}
+.top-mark{display:block;width:34px;height:34px;margin:0 auto 22px;background:var(--green);
+  -webkit-mask:url(knot-logo.png) center/contain no-repeat;mask:url(knot-logo.png) center/contain no-repeat}
+.num{display:block;text-align:center;font:12px var(--mono);color:var(--green);margin-bottom:10px}
 h1{
-  margin:26px 0 0;max-width:16ch;
-  font-size:var(--fs-h1);font-weight:400;line-height:1.04;letter-spacing:-.025em;
-  color:#fff;text-wrap:balance;
-  text-shadow:0 2px 24px rgba(0,0,0,.35);
+  margin:0;text-align:center;font-size:clamp(32px,5vw,44px);font-weight:500;
+  line-height:1.18;letter-spacing:-.015em;text-wrap:balance;
 }
-.sub{
-  margin:26px 0 0;max-width:44ch;
-  font-size:var(--fs-body);font-weight:400;line-height:1.5;letter-spacing:-.011em;
-  color:rgba(255,255,255,.90);
-  text-shadow:0 2px 24px rgba(0,0,0,.35);
+p{margin:0 0 1.1em}
+.lead{font-weight:600}
+strong{font-weight:600}
+.new{
+  margin:32px 0 0;padding:16px 20px;font:13px/1.65 var(--mono);
+  background:var(--soft);border:1px solid var(--line);border-radius:10px;
 }
-.hero .chip{margin-top:40px;align-self:flex-start}
+.new span{color:var(--green);font-weight:500}
+.intro{margin-top:32px}
+section{padding-top:64px}
+#top{padding-top:0}
+ol,ul.plain{padding-left:1.3em;margin:0 0 1.1em}
+li{margin-bottom:.6em}
+ul.plain li::marker,ol li::marker{color:var(--muted)}
+.research{list-style:none;padding:0;margin:20px 0 0}
+.research li{display:grid;grid-template-columns:110px 1fr;gap:4px 20px;padding-block:14px;border-top:1px solid var(--line);margin:0}
+.research li:last-child{border-bottom:1px solid var(--line)}
+.research .d{font:12px var(--mono);color:var(--muted);padding-top:5px}
+.research .t{font-weight:600;display:block}
+.research .s{color:var(--muted);font-size:16px}
+.email{font-weight:600;font-size:20px}
+.wl{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
+.wl input[type=email]{
+  flex:1 1 220px;min-width:0;height:44px;padding:0 14px;font:inherit;font-size:16px;
+  color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:8px;
+}
+.wl input::placeholder{color:var(--muted)}
+.wl button{
+  height:44px;padding:0 18px;font:13px var(--mono);color:var(--bg);
+  background:var(--green);border:0;border-radius:8px;cursor:pointer;
+}
+.wl button:hover{opacity:.88}
+.wl button[disabled]{opacity:.6;cursor:default}
+.wl-msg{font:12px var(--mono);color:var(--muted);min-height:1.4em;margin:0}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+footer{margin:96px 0 0 var(--side);padding:28px 24px 56px;font:12px var(--mono);color:var(--muted)}
+footer .col{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;border-top:1px solid var(--line);padding-top:24px}
+footer a{color:var(--muted)}
+footer a:hover{color:var(--green)}
+footer .links{display:flex;gap:16px;flex-wrap:wrap}
 
-/* ── glass ───────────────────────────────────────────────────────── */
-/* The pills that sit on the photograph. The inset highlight along the
-   top edge is what makes them read as glass rather than as a flat
-   translucent rectangle. */
-.hero .chip,.nav .chip{
-  border-radius:999px;
-  background:rgba(255,255,255,.14);
-  -webkit-backdrop-filter:blur(16px) saturate(160%);
-  backdrop-filter:blur(16px) saturate(160%);
-  border:1px solid rgba(255,255,255,.45);
-  color:#fff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
-  transition:background-color .15s ease,border-color .15s ease;
-}
-.hero .chip:hover,.nav .chip:hover{
-  background:rgba(255,255,255,.24);
-  border-color:rgba(255,255,255,.65);
-  color:#fff;
-}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  .hero .chip,.nav .chip,.eyebrow{background:rgba(255,255,255,.22)}
-}
-
-/* ── hero video ───────────────────────────────────────────────────── */
-.reel{max-width:var(--col);margin:var(--sec) auto;padding-inline:var(--pad)}
-.reel video{
-  width:100%;aspect-ratio:16/9;height:auto;
-  border-radius:var(--radius-media);
-  background:#F0EEE9;object-fit:cover;
-}
-.reel figcaption{margin-top:24px;text-align:center}
-.cap-title{
-  display:block;
-  font-size:var(--fs-body);font-weight:600;letter-spacing:-.043em;line-height:1.2;color:var(--ink);
-}
-/* inline flow, so a narrow viewport wraps the strip onto a second line
-   instead of shrinking it */
-.cap-strip{
-  display:block;margin-top:8px;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:var(--fs-micro);letter-spacing:.04em;line-height:1.7;color:var(--grey-nav);
-}
-.cap-strip span{white-space:nowrap}
-.cap-strip .dot{color:var(--grey-card);padding:0 4px}
-
-/* ── prose sections ───────────────────────────────────────────────── */
-.prose{padding:0}
-/* Large and light rather than smaller and bold. At this size weight 400
-   reads as composure; 700 reads as a landing page shouting. */
-h2{margin:0;font-size:var(--fs-h2);font-weight:400;line-height:1.22;letter-spacing:-.02em;color:var(--ink)}
-/* 19/24ch suited the one-line statements these used to be; the longer
-   sentences wrapped to five narrow lines at that measure. */
-.statement{max-width:26ch}
-@media (min-width:901px){.statement{max-width:36ch}}
-/* same treatment the h1 already gets: balance headings so they don't
-   drop a single word onto the last line, and let body copy avoid
-   orphans. Both degrade to normal wrapping where unsupported. */
-h2{text-wrap:balance}
-.prose p,.stat span,.evidence .cap,.sub,.model-lede,.model-note,.tail-sub{text-wrap:pretty}
-/* max-width here rather than on .p-wide/.p-narrow: this rule is (0,1,1)
-   and would win over them anyway, so the measure lives in one place. */
-.prose p{
-  margin:0;font-size:var(--fs-body);font-weight:400;line-height:var(--lh-body);
-  max-width:640px;
-}
-.prose h2+p{margin-top:var(--sp-head)}
-.prose p+p{margin-top:var(--sp-para)}
-/* The only bolded phrase in body copy on the page. Green rather than ink
-   so the emphasis carries colour as well as weight — deliberately not
-   reused anywhere else, or it stops meaning anything. */
-.prose strong{color:var(--green-dark)}
-
-/* Section eyebrow: mono uppercase, matching the caption strip and footer
-   rather than the hero's .eyebrow, which is centred and ink-coloured.
-   Scoped under .prose so it outranks `.prose p` — unscoped it lost both
-   its size and its margin to that rule. */
-.sec-eyebrow,.prose .sec-eyebrow{
-  margin:0 0 var(--sp-eyebrow);max-width:none;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:var(--fs-micro);letter-spacing:.08em;line-height:1.2;text-transform:uppercase;
-  color:var(--green);
-}
-/* One gap, applied to every top-level block, rather than only between
-   two adjacent .sec siblings — the band and the reel are neither. */
-.sec,.models{margin-top:var(--sec)}
-
-/* ── evidence block ───────────────────────────────────────────────── */
-/* Deliberately unlike anything around it: the numbers are the argument. */
-/* A panel, not a card: no border and no shadow, so it reads as a
-   different kind of object from the white .card grid. The numbers are
-   the argument — everything else in here is deliberately quiet. */
-.evidence{
-  /* Bare on the page. A tinted panel made these read as a widget lifted
-     from somewhere else; unboxed, they read as the page's own claim. */
-  margin-top:calc(var(--sec) * .55);
-}
-.evidence .kicker{
-  margin:0;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:var(--fs-micro);letter-spacing:.08em;line-height:1.2;text-transform:uppercase;
-  color:var(--green);
-  display:flex;align-items:center;gap:10px;
-}
-/* Attribution, so it sits quietly: height matched to the kicker's cap
-   height rather than its line box, which would make it shout. */
-.kicker-logo{width:auto;height:13px;opacity:.85;flex:none}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:40px clamp(32px,5vw,72px);margin:48px 0 0}
-.stat{margin:0;max-width:34ch}
-.stat b{
-  display:block;
-  font-size:var(--fs-stat);font-weight:400;line-height:1;
-  letter-spacing:-.04em;color:var(--ink);
-  font-variant-numeric:tabular-nums;
-}
-.stat span{
-  display:block;margin-top:18px;max-width:26ch;
-  font-size:var(--fs-body);line-height:1.5;color:var(--grey-card);
-}
-.evidence .cap{
-  margin:clamp(40px,5vw,64px) 0 0;max-width:640px;
-  font-size:var(--fs-body);line-height:1.6;color:var(--grey-card);
-}
-.evidence .src{
-  display:inline-block;margin-top:var(--sp-head);font-size:var(--fs-body);font-weight:500;
-  color:var(--grey-link);text-decoration:underline;text-underline-offset:3px;
-}
-.evidence .src:hover{color:var(--green)}
-/* three columns get cramped before the 768 breakpoint; stack early */
-@media (max-width:820px){
-  .stats{grid-template-columns:1fr;gap:28px}
-  .stat{max-width:var(--measure)}
-  .stat b{font-size:44px}
-}
-
-/* ── steps ───────────────────────────────────────────────────────── */
-/* Three beats, no boxes. The numerals carry the sequence; each item is a
-   heading plus one line, so the column gap has to open up from the 22px
-   that suited bare headings or the three read as one paragraph. */
-.steps{
-  list-style:none;margin:var(--sp-block) 0 0;padding:0;
-  display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(36px,4.5vw,64px);
-}
-.steps li{margin:0}
-.steps h3{
-  margin:0;font-size:var(--fs-item);font-weight:500;
-  line-height:1.35;letter-spacing:-.012em;color:var(--ink);
-}
-.steps li p{
-  margin:10px 0 0;max-width:34ch;
-  font-size:var(--fs-body);line-height:1.55;color:var(--grey-card);
-}
-.step-n{
-  display:block;margin-bottom:16px;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:var(--fs-micro);letter-spacing:.12em;color:var(--green);
-}
-@media (max-width:700px){
-  .steps{grid-template-columns:1fr;gap:32px}
-  .step-n{margin-bottom:12px}
-}
-
-/* ── pricing card ────────────────────────────────────────────────── */
-/* Inset to the same width as the video card, with the photograph blurred
-   behind it. The blur is why a 1280px source is plenty here. */
-#pricing{max-width:var(--col);margin-inline:auto;padding-inline:var(--pad)}
-.price-card{
-  position:relative;isolation:isolate;overflow:hidden;
-  border-radius:var(--radius-media);
-  padding:clamp(36px,4.6vw,64px);
-}
-.price-bg{position:absolute;inset:0;z-index:0}
-.price-bg img{
-  width:100%;height:100%;object-fit:cover;object-position:center;
-  /* 4px, not 10: enough to stop detail competing with the copy, little
-     enough that the photograph is still legible as a photograph. Scaled
-     up so the blur's soft edge never reaches the card's corners. */
-  filter:blur(4px);transform:scale(1.04);
-}
-.price-bg::after{
-  content:"";position:absolute;inset:0;
-  /* Measured, not guessed: the --green-light eyebrow is the smallest text
-     on the card and sets the floor. .62 clears it at 6.5:1 on desktop and
-     leaves the photograph legible under the 4px blur. */
-  background:linear-gradient(135deg, rgba(0,0,0,.62) 0%, rgba(0,0,0,.46) 55%, rgba(0,0,0,.38) 100%);
-}
-/* The narrow card crops to a much brighter part of the frame, where .62
-   drops the eyebrow to 2.6:1 — mobile needs its own weight. */
-@media (max-width:900px){
-  .price-bg::after{
-    background:linear-gradient(135deg, rgba(0,0,0,.84) 0%, rgba(0,0,0,.68) 55%, rgba(0,0,0,.58) 100%);
+/* ── mobile: sidebar becomes a top bar ───────────────────── */
+@media (max-width:860px){
+  :root{--side:0px}
+  .side{
+    inset:0 0 auto 0;width:auto;height:auto;flex-direction:row;align-items:center;
+    justify-content:space-between;padding:12px 20px;border-right:0;border-bottom:1px solid var(--line);
   }
-}
-.price-body{position:relative;z-index:1}
-.price-card .sec-eyebrow{color:var(--green-light)}
-.price-card .statement{color:#fff}
-.price-card .sec-lede{color:rgba(255,255,255,.86);max-width:52ch}
-.price-card .rate-n{color:#fff}
-.price-card .rate-d{color:rgba(255,255,255,.78)}
-.price-card .rate-n::after{color:var(--green-light)}
-
-/* ── pricing rates ───────────────────────────────────────────────── */
-/* Same treatment as the evidence numbers: no cards, no borders, three
-   columns of bare text with the tooltip attached to each. */
-.rates{
-  list-style:none;margin:clamp(40px,4.4vw,60px) 0 0;padding:0;
-  display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(28px,4.5vw,72px);
-}
-.rates li{position:relative;margin:0;cursor:default}
-.rate-n{
-  display:block;font-size:var(--fs-item);font-weight:500;
-  line-height:1.35;letter-spacing:-.012em;color:var(--ink);
-}
-.rate-d{
-  display:block;margin-top:10px;max-width:30ch;
-  font-size:var(--fs-body);line-height:1.5;color:var(--grey-card);
-}
-@media (max-width:700px){.rates{grid-template-columns:1fr;gap:32px}}
-/* titles run to one or two lines, which left the body copy starting at a
-   different height in each card. Reserve two lines so every body in a row
-   starts on the same baseline. Only matters while the grid is multi-column. */
-@media (min-width:901px){}
-
-/* Untinted, like everything else. With the evidence panel gone this was
-   the last box on the page, and one lone box reads as an orphan. */
-.s-building{margin:0}
-.s-building .chip{margin-top:var(--sp-block);font-size:var(--fs-item)}
-.built-on{
-  margin:var(--sp-para) 0 0;font-size:var(--fs-body);line-height:1.5;color:var(--grey-card);
-}
-
-/* ── models ───────────────────────────────────────────────────────── */
-/* The one centred section. The logo row is capped and centred as a unit
-   rather than spread across the column — spreading five small marks over
-   1152px reads as a logo wall, which is not what this is. */
-.models{text-align:center}
-/* explicit column count so the wrap is deterministic — flex-wrap left a
-   single orphan on the second row at some widths. */
-.model-row{
-  display:flex;flex-wrap:wrap;justify-content:center;
-  max-width:700px;margin-inline:auto;
-  gap:28px 44px;margin-top:56px;
-}
-.model{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;width:auto;min-width:0}
-/* fixed-height box, centred both ways: every logo optically lands on the
-   same line whatever its aspect ratio, so the names stay on one row. */
-.model .logo{display:flex;align-items:center;justify-content:center;width:100%;height:var(--logo-h)}
-.model img{max-height:var(--logo-h);max-width:100%;width:auto;height:auto;object-fit:contain}
-.model figcaption{
-  font-size:var(--fs-micro);line-height:1.2;color:var(--grey-nav);
-}
-.model-note,.model-lede{
-  max-width:640px;margin-inline:auto;
-  font-size:var(--fs-body);line-height:1.55;color:var(--grey-card);
-}
-.model-lede{margin-top:var(--sp-head)}
-.model-note{margin-top:var(--sp-block)}
-.model-lede + .model-row{margin-top:48px}
-
-/* ── coda ────────────────────────────────────────────────────────── */
-/* The photograph runs from the closing line to the bottom edge of the
-   page. The coda, the newsletter and the whole footer sit on top of it;
-   there is no white section after this one. */
-.closing{
-  position:relative;isolation:isolate;overflow:hidden;
-  margin-top:var(--sec);
-}
-.closing-bg{position:absolute;inset:0;z-index:0}
-.closing-bg img{width:100%;height:100%;object-fit:cover;object-position:center 62%}
-.closing > :not(picture){position:relative;z-index:1}
-.coda{
-  min-height:max(56svh, 26rem);
-  display:flex;align-items:center;justify-content:center;
-  padding:6rem var(--pad);
-}
-/* Light at the top so the tree and the greens still read, deepening
-   toward the base where the small footer links need 4.5:1. Every
-   transition is long enough that there is no visible boundary. */
-.closing-bg::after{
-  content:"";position:absolute;inset:0;
-  background:linear-gradient(to bottom,
-    rgba(0,0,0,.06)  0%,
-    rgba(0,0,0,.22) 14%,
-    rgba(0,0,0,.52) 30%,
-    rgba(0,0,0,.52) 40%,
-    rgba(0,0,0,.58) 56%,
-    rgba(0,0,0,.74) 78%,
-    rgba(0,0,0,.86) 100%);
-}
-.coda p{
-  position:relative;z-index:1;margin:0;max-width:22ch;text-align:center;
-  /* The one deliberate exception to the type scale: this is the page's
-     single statement, and at --fs-h2 on a 560px photograph it whispered. */
-  font-size:clamp(26px, 2.7vw, 36px);font-weight:400;line-height:1.25;letter-spacing:-.018em;
-  color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45), 0 2px 28px rgba(0,0,0,.5);
-}
-
-/* ── newsletter ───────────────────────────────────────────────────── */
-.tail{padding-block:clamp(56px,6vw,88px) 0}
-/* Everything in this region sits on the photograph. Scoped to .closing so
-   these win over the base .tail rules declared further down the sheet. */
-.closing .tail h2{color:#fff}
-.closing .tail-sub{color:#fff}
-.closing .brand span{color:#fff}
-/* the mark is a dark PNG, inverted here as it is over the hero */
-.closing .brand img{filter:brightness(0) invert(1)}
-.closing .copyright{color:rgba(255,255,255,.82)}
-.closing .foot-cols a{color:#fff}
-.closing .foot-cols a:hover{color:var(--green-light)}
-.closing .c3 a{color:rgba(255,255,255,.82)}
-.tail h2{font-size:var(--fs-h2);font-weight:700}
-.tail-sub{margin:var(--sp-head) 0 0;max-width:640px;font-size:var(--fs-body);line-height:1.55;color:var(--grey-card)}
-.signup{display:flex;gap:14px;margin-top:28px;flex-wrap:wrap}
-.signup input{
-  width:202px;height:49px;padding:0 21px 6px;line-height:1;
-  border:0;border-radius:5px;background:#EFEDE8;
-  font:inherit;font-size:var(--fs-body);color:var(--ink);
-}
-.signup input::placeholder{color:var(--ink);opacity:1}
-.signup button{
-  width:123px;height:46px;align-self:flex-start;margin-top:1px;
-  border:1px solid var(--green-dark);border-radius:5px;background:var(--green-dark);color:#fff;
-  font:inherit;font-size:var(--fs-card-title);cursor:pointer;
-}
-.signup button:hover{background:var(--green)}
-
-/* ── footer ───────────────────────────────────────────────────────── */
-.foot{
-  display:flex;align-items:flex-start;justify-content:space-between;gap:40px;
-  margin-top:clamp(56px,6vw,88px);padding-bottom:clamp(48px,5vw,72px);flex-wrap:wrap;
-}
-/* flex-end put three columns of 2/3/1 links on three different baselines;
-   flex-start gives them one shared top edge. */
-.foot-cols{display:flex;align-items:flex-start;gap:0;font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace}
-.foot-cols ul{list-style:none;margin:0;padding:0}
-.foot-cols li{line-height:20px}
-.foot-cols li+li{margin-top:9px}
-.foot-cols a{
-  color:var(--grey-link);text-decoration:none;font-size:var(--fs-mono);line-height:20px;
-}
-.foot-cols a:hover{color:var(--green);text-decoration:underline}
-.foot-brand{padding-top:0}
-.c1{width:112px}
-.c2{width:157px}
-.c3 a{color:var(--grey-privacy)}
-.copyright{
-  margin:8px 0 0;
-  font-family:"Roboto Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:var(--fs-mono);color:var(--grey-foot);
-}
-
-/* ── section separators ──────────────────────────────────────────── */
-
-/* ── scroll fade-ins ──────────────────────────────────────────────── */
-/* .js is set in <head>, so the hidden state never applies without JS.
-   The hero and the video reel are exempt: opacity:0 on a <video>'s
-   container is one of the ways Chrome declines to start muted autoplay. */
-html.js .fade{opacity:0;transform:translateY(20px);transition:opacity .4s ease-out,transform .4s ease-out}
-html.js .fade.in{opacity:1;transform:none}
-@media (prefers-reduced-motion:reduce){
-  html.js .fade{opacity:1;transform:none;transition:none}
-}
-
-/* ── hover / focus / selection ────────────────────────────────────── */
-.navlinks a{transition:color .15s ease}
-.signup button,.wl-submit{transition:background-color .15s ease,transform .15s ease}
-.signup button:hover,.wl-submit:hover{transform:translateY(-1px)}
-.foot-cols a,.wl-back,.modal-x{transition:color .15s ease,background-color .15s ease}
-/* :where() keeps this at zero specificity, so the inset outline on the
-   modal inputs still wins */
-:where(a,button,input,[tabindex]):focus-visible{outline:2px solid var(--green);outline-offset:2px}
-::selection{background:#EAE7E1;color:var(--ink)}
-
-/* ── touch targets ──────────────────────────────────────────────── */
-/* .chip is 45px from its padding alone; these are the ones that fall
-   short of 44px on a finger. */
-@media (pointer:coarse){
-  .foot-cols a{display:inline-block;padding-block:12px}
-  .foot-cols li+li{margin-top:0}
-  .navlinks a{display:inline-block;padding-block:12px}
-  .wl-back{padding:12px 14px}
-  /* 22px on its own; padding brings it to 44 without moving the text */
-  .evidence .src{padding-block:12px}
-  .chip{min-height:44px}
-  .brand{padding-block:2px}
-  .modal-x{width:44px;height:44px}
-}
-
-/* ── responsive ───────────────────────────────────────────────────── */
-@media (max-width:1300px){.navlinks{gap:32px}}
-/* 5 across fits to ~720px; below that a clean 3+2 rather than an overflow */
-@media (max-width:720px){.model-row{grid-template-columns:repeat(3,auto)}}
-@media (max-width:1200px){
-  :root{--gut:32px;--media-gut:24px;--radius-media:28px;--pad:32px}
-}
-/* below 768 the nav is logo + button only */
-/* Below 900px "Inference · Models & Pricing · About Us" plus the button
-   measures wider than the viewport, so the links move into a panel. */
-@media (max-width:900px){
-  /* flex, not grid: a fixed-position child of a grid container is laid
-     out against its grid area, which pinned the panel to the middle
-     column instead of letting it span the viewport. */
-  .nav{display:flex;align-items:center;justify-content:space-between}
-  .nav-toggle{display:inline-flex}
-  .navlinks{
-    position:fixed;left:0;top:var(--nav-h);width:100vw;
-    display:none;flex-direction:column;align-items:stretch;gap:0;
-    padding:6px var(--pad) 18px;
-    background:rgba(252,252,250,.97);
-    -webkit-backdrop-filter:blur(16px) saturate(150%);
-    backdrop-filter:blur(16px) saturate(150%);
-    border-bottom:1px solid var(--hair);
+  .brand{padding:0}
+  .menu-btn{
+    display:inline-block;padding:8px 14px;border:1px solid var(--line);border-radius:999px;
+    background:none;color:var(--fg);font:12px var(--mono);cursor:pointer;
   }
-  .navlinks.open{display:flex}
-  .navlinks a,
-  .nav.is-light .navlinks a{
-    display:block;width:100%;padding:14px 0;
-    font-size:18px;color:var(--ink);
+  .menu{
+    display:none;position:absolute;top:100%;left:0;right:0;flex:none;
+    padding:6px 20px 20px;background:var(--bg);border-bottom:1px solid var(--line);
   }
-  .navlinks a:hover,
-  .nav.is-light .navlinks a:hover{color:var(--green)}
-}
-@media (max-width:900px){
-  :root{
-    --fs-h2:26px;--fs-body:17px;--lh-body:27px;
-    --fs-card-title:19px;--fs-nav:17px;--fs-mono:15px;
-    --sec:116px;--sp-block:32px;
-  }
-  .brand span{font-size:24px}
-  .s-building{margin-top:48px}
-  .model-row{margin-top:48px;gap:28px 40px}
-}
-@media (max-width:640px){
-  :root{
-    --fs-h2:23px;
-    --fs-body:16px;--lh-body:26px;--fs-card-title:18px;--fs-nav:16px;
-    --gut:20px;--media-gut:16px;--radius-media:20px;--pad:20px;
-    --sec:88px;--sp-block:28px;--sp-para:16px;
-    --nav-h:64px;
-  }
-  .s-building .chip{font-size:18px}
-  .model-row{gap:22px 16px}
-  .reel{margin-top:48px}
-  .model{width:auto}
-  .model figcaption{font-size:12px}
-  .reel figcaption{margin-top:20px}
-  .signup input{flex:1 1 180px;width:auto}
-  .foot{gap:28px}
-  /* top-align and size to content. align-items:flex-end plus 110px
-     column minimums overflowed 350px and wrapped into a ragged stack. */
-  .foot-cols{align-items:flex-start;gap:16px 30px;flex-wrap:wrap}
-  .c1,.c2,.c3{width:auto;min-width:0}
+  .menu.open{display:flex}
+  .menu ul{margin-top:8px}
+  .menu li a{padding:12px 10px;font-size:16px}
+  .book{margin:14px 10px 0;font-size:15px}
+  .mode{margin:20px 0 0 10px}
+  main{padding:96px 20px 0}
+  footer{padding-inline:20px}
+  .research li{grid-template-columns:1fr}
 }
 </style>
-<script type="text/javascript">
-(function (C, A, L) { let p = function (a, ar) { a.q.push(ar); }; let d = C.document; C.Cal = C.Cal || function () { let cal = C.Cal; let ar = arguments; if (!cal.loaded) { cal.ns = {}; cal.q = cal.q || []; d.head.appendChild(d.createElement("script")).src = A; cal.loaded = true; } if (ar[0] === L) { const api = function () { p(api, arguments); }; const namespace = ar[1]; api.q = api.q || []; if(typeof namespace === "string"){cal.ns[namespace] = cal.ns[namespace] || api;p(cal.ns[namespace], ar);p(cal, ["initNamespace", namespace]);} else p(cal, ar); return;} p(cal, ar); }; })(window, "https://app.cal.com/embed/embed.js", "init");
-Cal("init", "30min", {origin:"https://cal.com"});
-/* The embed is a cross-origin iframe, so our stylesheet cannot reach into
-   it. These are the hooks Cal.com exposes: theme, brandColor, and the
-   cal-* CSS variables. There is no font option, so it keeps Cal's own. */
-Cal.ns["30min"]("ui", {
-  theme: "light",
-  hideEventTypeDetails: false,
-  layout: "month_view",
-  styles: { branding: { brandColor: "#2B6B47" } },
-  cssVarsPerTheme: {
-    light: {
-      "cal-brand": "#2B6B47",
-      "cal-brand-emphasis": "#15402B",
-      "cal-brand-text": "#FFFFFF",
-      "cal-bg": "#FCFCFA",
-      "cal-bg-emphasis": "#F5F4F1",
-      "cal-bg-subtle": "#F5F4F1",
-      "cal-bg-muted": "#FCFCFA",
-      "cal-text": "#141414",
-      "cal-text-emphasis": "#141414",
-      "cal-text-subtle": "#4A4A4A",
-      "cal-text-muted": "#8D8D8D",
-      "cal-border": "#ECEAE5",
-      "cal-border-subtle": "#ECEAE5",
-      "cal-border-emphasis": "#D5D2CB"
-    }
-  }
-});
-/* Warm the booking UI, but not while the hero image is still arriving.
-   Left at parse time this pulled ~600KB of cal.com on first load and took
-   roughly a second off the hero on a slow connection. Deferred to idle
-   after load, or to the first hint that someone is heading for the
-   button, whichever comes first. */
-(function(){
-  var warmed=false;
-  function warm(){
-    if(warmed) return; warmed=true;
-    Cal.ns["30min"]("preload", {calLink:"shivam-singh-krvlu4/30min"});
-  }
-  function arm(){
-    var btn=document.getElementById('book-a-call');
-    if(btn){
-      btn.addEventListener('pointerenter', warm, {once:true});
-      btn.addEventListener('focus', warm, {once:true});
-    }
-    if(window.requestIdleCallback) requestIdleCallback(warm, {timeout:4000});
-    else setTimeout(warm, 2500);
-  }
-  addEventListener('load', arm, {once:true});
-})();
-
-/* Open the booking flow as an overlay on this page rather than letting the
-   link navigate. Cal is defined synchronously by the snippet above, so a
-   click before embed.js has landed still queues and opens once it does.
-   Delegated because this script runs in <head>, before the button exists. */
-document.addEventListener('click', function (e) {
-  var btn = e.target.closest ? e.target.closest('#book-a-call') : null;
-  if (!btn || !window.Cal) return;
-  e.preventDefault();
-  Cal.ns["30min"]("modal", {
-    calLink: "shivam-singh-krvlu4/30min",
-    config: { layout: "month_view", theme: "light" }
-  });
-});
-</script>
-<script>document.documentElement.className+=" js"</script>
-
-<script>
-/* Pinned nav. Two states, decided by whether a dark photographic section
-   is currently under the bar. IntersectionObserver with the root shrunk
-   to a strip the height of the nav, so it tracks sections rather than a
-   scroll offset and keeps working if any section changes height. */
-function initNav(){
-  var nav=document.querySelector('.nav');
-  if(!nav) return;
-  var dark=[].slice.call(document.querySelectorAll('.hero,.closing'));
-  var toggle=nav.querySelector('.nav-toggle');
-  var menu=document.getElementById('navmenu');
-
-  if(dark.length && window.IntersectionObserver){
-    /* Two 1px lines, one at the nav's top edge and one at its bottom. The
-       bar is dark only when a single photographic section crosses BOTH,
-       i.e. covers the whole bar. Testing one line is not enough: at the
-       boundary the band is half over the photograph and half over the
-       light section below it, and white links land on white. */
-    var atTop=[], atBottom=[], ioTop=null, ioBottom=null;
-    function paint(){
-      var covered=dark.some(function(el){
-        return atTop.indexOf(el)>=0 && atBottom.indexOf(el)>=0;
-      });
-      nav.classList.toggle('is-light', !covered);
-    }
-    function lineAt(offset, bucket){
-      var vh=window.innerHeight;
-      return new IntersectionObserver(function(entries){
-        entries.forEach(function(en){
-          var i=bucket.indexOf(en.target);
-          if(en.isIntersecting){ if(i<0) bucket.push(en.target); }
-          else if(i>=0) bucket.splice(i,1);
-        });
-        paint();
-      },{rootMargin:(-offset)+'px 0px '+(-(vh-offset-1))+'px 0px', threshold:0});
-    }
-    function observe(){
-      if(ioTop) ioTop.disconnect();
-      if(ioBottom) ioBottom.disconnect();
-      atTop.length=0; atBottom.length=0;
-      var h=nav.offsetHeight || 72;
-      ioTop=lineAt(0, atTop);
-      ioBottom=lineAt(h, atBottom);
-      dark.forEach(function(el){ ioTop.observe(el); ioBottom.observe(el); });
-    }
-    observe(); paint();
-    addEventListener('resize', observe, {passive:true});
-  } else {
-    nav.classList.add('is-light');   /* no observer: legible beats pretty */
-  }
-
-  if(toggle && menu){
-    /* Everything reachable while the panel is open: its links, then the
-       toggle, which doubles as the close control. */
-    function items(){
-      return [].slice.call(menu.querySelectorAll('a')).concat([toggle]);
-    }
-    function open(){
-      menu.classList.add('open');
-      document.documentElement.classList.add('menu-open');   /* lock the page behind */
-      toggle.setAttribute('aria-expanded','true');
-      toggle.setAttribute('aria-label','Close menu');
-      var f=items(); if(f[0]) f[0].focus();
-    }
-    function close(focusToggle){
-      menu.classList.remove('open');
-      document.documentElement.classList.remove('menu-open');
-      toggle.setAttribute('aria-expanded','false');
-      toggle.setAttribute('aria-label','Menu');
-      if(focusToggle) toggle.focus();
-    }
-    function isOpen(){ return menu.classList.contains('open'); }
-
-    toggle.addEventListener('click', function(){ isOpen()? close(false) : open(); });
-    menu.addEventListener('click', function(e){ if(e.target.closest('a')) close(false); });
-
-    document.addEventListener('keydown', function(e){
-      if(!isOpen()) return;
-      if(e.key==='Escape'){ close(true); return; }
-      if(e.key!=='Tab') return;
-      /* Cycle explicitly rather than letting Tab fall through to the page
-         behind the panel. */
-      var f=items(), i=f.indexOf(document.activeElement);
-      e.preventDefault();
-      var next = e.shiftKey ? (i<=0 ? f.length-1 : i-1)
-                            : (i===-1 || i===f.length-1 ? 0 : i+1);
-      f[next].focus();
-    });
-
-    addEventListener('resize', function(){ if(innerWidth>900 && isOpen()) close(false); }, {passive:true});
-  }
-}
-/* this script sits above the markup, so wait for the nav to exist */
-if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', initNav);
-else initNav();
-</script>
 </head>
 <body>
 
-<header class="nav">
-  <a class="brand" href="#top"><img src="knot-logo.png" alt="" width="40" height="40"><span>Knot.ai</span></a>
-  <ul class="navlinks" id="navmenu" aria-label="Main menu">
-    <li><a href="#problem">Inference</a></li>
-    <li><a href="#pricing">Models &amp; Pricing</a></li>
-    <li><a href="#about">About Us</a></li>
-  </ul>
-  <div class="nav-right">
-  <!-- href is a no-JS fallback only; the handler below opens Cal's own
-       modal so the page is never navigated away from. data-cal-link is
-       deliberately absent so the embed does not also bind a second one. -->
-  <a class="chip" id="book-a-call" href="https://cal.com/shivam-singh-krvlu4/30min"
-     rel="noopener">Book a call</a>
-    <button class="nav-toggle" type="button" aria-expanded="false"
-            aria-controls="navmenu" aria-label="Menu">
-      <span aria-hidden="true"></span><span aria-hidden="true"></span>
-    </button>
-  </div>
-</header>
-
-<main id="top">
-
-  <section class="hero">
-    <picture class="hero-bg" aria-hidden="true">
-      <source type="image/webp"
-              srcset="hero-780.webp 780w, hero-1280.webp 1280w, hero-1440.webp 1440w, hero-1920.webp 1920w"
-              sizes="100vw">
-      <img src="hero-1280.jpg"
-           srcset="hero-780.jpg 780w, hero-1280.jpg 1280w, hero-1440.jpg 1440w, hero-1920.jpg 1920w"
-           sizes="100vw" width="1920" height="1080" alt=""
-           loading="eager" fetchpriority="high" decoding="async">
-    </picture>
-    <div class="hero-copy">
-      <p class="eyebrow">COMING SOON</p>
-      <h1>Every time your AI agent pauses, it starts reading from page one.</h1>
-      <p class="sub">And you pay for it. Again.</p>
-      <button class="chip" type="button" data-waitlist>Join the waitlist</button>
-    </div>
-  </section>
-
-  <section id="problem" class="col sec fade">
-    <div class="prose">
-      <p class="sec-eyebrow">The problem</p>
-      <h2 class="statement">An agent doesn&rsquo;t answer once and stop. It works in steps &mdash; searching,
-        writing code, checking, fixing.</h2>
-      <p class="sec-lede">Between every step it waits. And while it waits, it loses its place.</p>
-      <p class="sec-lede">So it reads the whole conversation again. Every step, another reading,
-        another bill.</p>
-    </div>
-
-    <div class="evidence">
-      <p class="kicker"><img class="kicker-logo" src="microsoft-logo.png" alt="" width="224" height="48" loading="lazy" decoding="async">Measured by Microsoft, June 2026</p>
-      <div class="stats">
-        <p class="stat"><b>90%</b><span>of the conversation is still in memory while an agent is mid-task</span></p>
-        <p class="stat"><b>55%</b><span>after it pauses and comes back</span></p>
-        <p class="stat"><b>172s</b><span>median gap between turns, with the conversation&rsquo;s memory sitting idle the whole time</span></p>
-      </div>
-      <p class="cap">From GitHub Copilot production traces: 3.2 million users, 761 million model calls,
-        95 trillion tokens. We haven&rsquo;t found the equivalent published for an Indian workload. We
-        intend to.</p>
-      <a class="src" href="https://arxiv.org/abs/2608.00101" rel="noopener noreferrer">Read the paper &rarr;</a>
-    </div>
-  </section>
-
-  <figure class="reel fade">
-    <video src="hero.mp4" poster="hero-poster.jpg" width="1280" height="720"
-             autoplay muted loop playsinline disablepictureinpicture preload="none"></video>
-    <figcaption>
-      <span class="cap-title">Evolution of Technology</span>
-      <span class="cap-strip"><span>Apollo 11</span> <span class="dot" aria-hidden="true">·</span> <span>The chip</span> <span class="dot" aria-hidden="true">·</span> <span>AlphaGo</span> <span class="dot" aria-hidden="true">·</span> <span>AlphaFold</span> <span class="dot" aria-hidden="true">·</span> <span>GPT</span> <span class="dot" aria-hidden="true">·</span> <span>Claude</span> <span class="dot" aria-hidden="true">·</span> <span>Agents</span></span>
-    </figcaption>
-  </figure>
-
-  <section id="how" class="col sec fade">
-    <div class="prose">
-      <p class="sec-eyebrow">How we solve it</p>
-    </div>
-    <ol class="steps">
-      <li>
-        <span class="step-n" aria-hidden="true">01</span>
-        <h3>We see the pause coming</h3>
-        <p>A tool call means a wait is starting. That&rsquo;s our signal.</p>
-      </li>
-      <li>
-        <span class="step-n" aria-hidden="true">02</span>
-        <h3>We hold its place</h3>
-        <p>Instead of losing the conversation, we set it aside.</p>
-      </li>
-      <li>
-        <span class="step-n" aria-hidden="true">03</span>
-        <h3>We hand it back</h3>
-        <p>It picks up where it stopped. No re-reading. No second bill.</p>
-      </li>
-    </ol>
-  </section>
-
-  <section id="pricing" class="sec fade">
-    <div class="price-card">
-      <picture class="price-bg" aria-hidden="true">
-        <!-- jpeg only: on this photograph every webp setting tried came out
-             larger than mozjpeg q68 (247KB vs 198KB), so a webp <source>
-             would have made it worse for the browsers that support it. -->
-        <img src="pricing-2-1280.jpg" srcset="pricing-2-780.jpg 780w, pricing-2-1280.jpg 1280w"
-             sizes="(max-width:1240px) 100vw, 1152px" width="1280" height="853"
-             alt="" loading="lazy" decoding="async">
-      </picture>
-      <div class="price-body">
-        <p class="sec-eyebrow">Pricing</p>
-        <h2 class="statement">Priced in rupees, per token.</h2>
-        <p class="sec-lede">Rate card after our first benchmark. We would rather leave it blank than invent it.</p>
-        <ul class="rates">
-      <li class="soon" tabindex="0" aria-describedby="soon-rate-1">
-        <span class="rate-n">Per token</span>
-        <span class="rate-d">Tiered by volume and by how long a request can wait</span>
-        <span class="soon-tip" id="soon-rate-1" role="tooltip">Coming soon</span>
-      </li>
-      <li class="soon" tabindex="0" aria-describedby="soon-rate-2">
-        <span class="rate-n">Per task</span>
-        <span class="rate-d">Priced on cache-hit improvement, not raw tokens</span>
-        <span class="soon-tip" id="soon-rate-2" role="tooltip">Coming soon</span>
-      </li>
-      <li class="soon" tabindex="0" aria-describedby="soon-rate-3">
-        <span class="rate-n">Per call</span>
-        <span class="rate-d">For Indic-heavy workloads, where tokens misrepresent cost</span>
-        <span class="soon-tip" id="soon-rate-3" role="tooltip">Coming soon</span>
-      </li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="india" class="col sec fade">
-    <div class="prose">
-      <p class="sec-eyebrow">Why India</p>
-      <h2 class="statement">Cheaper machines. Billed in rupees, not dollars. And Indian languages cost
-        four times more to process than English &mdash; so we price them properly.</h2>
-    </div>
-  </section>
-
-  <section class="col sec fade">
-    <div class="prose s-building" id="about">
-      <h2>We're building, not selling.</h2>
-      <p class="p-narrow">If you're running agents in India and paying too much for them, we'd like to talk.
-        <strong>Not to sell you anything &mdash; to understand what actually hurts</strong>.</p>
-      <p class="built-on">Built on vLLM, SGLang, LMCache and TensorRT-LLM.</p>
-      <a class="chip" href="mailto:aryankumar@knotai.cloud">Email us</a>
-    </div>
-  </section>
-
-  <section id="models" class="models fade">
-    <h2>Models we plan to serve.</h2>
-    <p class="model-lede">Open weights only. Nothing we serve is ours, and nothing we serve is locked to us.</p>
-    <div class="model-row">
-      <figure class="model"><span class="logo"><img loading="lazy" decoding="async" src="models/qwen.png" alt="Qwen logo"></span><figcaption>Qwen</figcaption></figure>
-      <figure class="model"><span class="logo"><img loading="lazy" decoding="async" src="models/llama.png" alt="Llama logo"></span><figcaption>Llama</figcaption></figure>
-      <figure class="model"><span class="logo"><img loading="lazy" decoding="async" src="models/mistral.png" alt="Mistral logo"></span><figcaption>Mistral</figcaption></figure>
-      <figure class="model"><span class="logo"><img loading="lazy" decoding="async" src="models/deepseek.png" alt="DeepSeek logo"></span><figcaption>DeepSeek</figcaption></figure>
-      <figure class="model"><span class="logo"><img loading="lazy" decoding="async" src="models/gemma.png" alt="Gemma logo"></span><figcaption>Gemma</figcaption></figure>
-    </div>
-    <p class="model-note">Need one that isn&rsquo;t here? Tell us and we&rsquo;ll look at serving it.</p>
-  </section>
-
-</main>
-
-<section class="closing fade">
-  <picture class="closing-bg" aria-hidden="true">
-    <source type="image/webp"
-            srcset="hero-2-780.webp 780w, hero-2-1280.webp 1280w, hero-2-1920.webp 1920w"
-            sizes="100vw">
-    <img src="hero-2-1280.jpg"
-         srcset="hero-2-780.jpg 780w, hero-2-1280.jpg 1280w, hero-2-1920.jpg 1920w"
-         sizes="100vw" width="1920" height="1080" alt="" loading="lazy" decoding="async">
-  </picture>
-  <div class="coda">
-    <p>Built for the work that pauses.</p>
-  </div>
-
-  <div class="tail">
-  <h2>Sign up for 'Notes' by Knot.ai</h2>
-  <p class="tail-sub">Benchmarks, cost breakdowns, and what we learn running open models on Indian GPUs. Written for people who want the numbers, not the pitch.</p>
-  <form class="signup" onsubmit="event.preventDefault();location.href='mailto:aryankumar@knotai.cloud?subject=Notes%20signup&amp;body='+encodeURIComponent(this.email.value)">
-    <input type="email" name="email" placeholder="name@email.com" aria-label="Email address" required>
-    <button type="submit">Subscribe</button>
-  </form>
-
-  <footer class="foot">
-    <div class="foot-brand">
-      <a class="brand" href="#top"><img src="knot-logo.png" alt="" width="40" height="40"><span>Knot.ai</span></a>
-      <p class="copyright">&copy; 2026 Knot.ai. All rights reserved.</p>
-    </div>
-    <nav class="foot-cols" aria-label="Footer">
-      <ul class="c1">
-        <li><a href="mailto:aryankumar@knotai.cloud">Contact</a></li>
-        <li><a href="#about">About</a></li>
-      </ul>
-      <ul class="c2">
-        <li><a href="#">Instagram</a></li>
-        <li><a href="#">Linkedin</a></li>
-        <li><a href="#">X/Twitter</a></li>
-      </ul>
-      <ul class="c3">
-        <li><a href="privacy.html">Privacy policy</a></li>
+<aside class="side">
+  <a class="brand" href="#top" aria-label="Knot AI, home"><span class="mark" aria-hidden="true"></span><b>Knot AI</b></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+  <div class="menu" id="menu">
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="#top"><i>1.0</i>Home</a></li>
+        <li><a href="#how"><i>2.0</i>How it works</a></li>
+        <li><a href="#india"><i>3.0</i>Why India</a></li>
+        <li><a href="#research"><i>4.0</i>Research</a></li>
+        <li><a href="#access"><i>5.0</i>Early access</a></li>
       </ul>
     </nav>
-  </footer>
+    <a class="book" href="https://cal.com/shivam-singh-krvlu4/30min" rel="noopener">Book a call</a>
+    <button class="mode" id="mode" type="button" aria-label="Switch between light and dark mode">Mode ◐</button>
   </div>
-</section>
+</aside>
 
-<div class="modal" id="waitlist" hidden>
-  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="Join the waitlist">
-    <button class="modal-x" type="button" data-close aria-label="Close">&times;</button>
+<main>
+<div class="col">
 
-    <section data-step="pick">
-      <h2>Join the waitlist</h2>
-      <p>Tell us who you are so we know what to build first.</p>
-      <div class="choice">
-        <button class="chip" type="button" data-go="personal">Personal</button>
-        <button class="chip" type="button" data-go="enterprise">Enterprise</button>
-      </div>
-    </section>
+  <section id="top">
+    <span class="top-mark" aria-hidden="true"></span>
+    <span class="num">1.0</span>
+    <h1>Inference that remembers your agents.</h1>
+    <p class="new"><span>New:</span> We&rsquo;re building our agent test harness in the open: real coding and research agents, replayed at scale, to measure how much work inference throws away.
+      <!-- TODO: GitHub URL -->
+      <a href="#" rel="noopener">Follow along on GitHub&nbsp;&rarr;</a></p>
+    <p class="intro">Knot AI is an inference layer for <strong>long-running AI agents</strong>, hosted on <strong>GPUs in India</strong>. Agents don&rsquo;t send one prompt and leave. They think, call a tool, wait, and come back, often dozens of times per task. Most inference stacks forget them during that wait. Knot doesn&rsquo;t.</p>
+  </section>
 
-    <form class="wl-form" data-step="personal" name="waitlist-personal" method="POST"
-          netlify netlify-honeypot="bot-field" hidden>
-      <input type="hidden" name="form-name" value="waitlist-personal">
-      <p class="wl-hp"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-      <h2>Personal</h2>
-      <input type="text" name="name" placeholder="Full name" autocomplete="name" required>
-      <input type="email" name="email" placeholder="name@email.com" autocomplete="email" required>
-      <div class="wl-actions">
-        <button class="wl-back" type="button" data-back>&larr; Back</button>
-        <button class="wl-submit" type="submit">Join the waitlist</button>
-      </div>
-      <p class="wl-err" role="alert" hidden></p>
+  <section id="how">
+    <p><span class="lead">The problem.</span> Every step of an agent resends its whole conversation. Inference servers cache that work on the GPU, but when an agent pauses for a tool call, a test run or a human, its cache gets pushed out by other traffic. When the agent returns, the model reads thousands of tokens it has already read. You pay for that twice, and your users wait for it.</p>
+    <p><span class="lead">What Knot does.</span> Three things, built on open-source serving (vLLM):</p>
+    <ol>
+      <li><strong>Same GPU, every step.</strong> Each agent session goes back to the GPU that already holds its context.</li>
+      <li><strong>Pause-aware memory.</strong> Finished sessions are cleared first. Paused agents keep their place.</li>
+      <li><strong>Park, don&rsquo;t throw away.</strong> During long pauses, an agent&rsquo;s cache moves to CPU memory and comes back when the agent does, instead of being recomputed.</li>
+    </ol>
+    <p><span class="lead">What it means for you.</span> Faster responses on every step after the first, and lower cost per completed task. You use an OpenAI-compatible API, so switching is a one-line base-URL change.</p>
+  </section>
+
+  <section id="india">
+    <p class="lead">Built and hosted in India.</p>
+    <ul class="plain">
+      <li><strong>Data stays in India.</strong> Prompts and outputs are processed on Indian infrastructure, which matters for teams selling to Indian enterprises and for DPDP compliance.</li>
+      <li><strong>Billed in rupees.</strong> No dollar cards, no FX surprises.</li>
+      <li><strong>Open models.</strong> Run strong open-source models without locking into one provider.</li>
+      <li><strong>Low latency</strong> for users in India.</li>
+    </ul>
+  </section>
+
+  <section id="research">
+    <p class="lead">We publish what we measure.</p>
+    <ul class="research">
+      <!-- Each item will link to a note page; see research/note-template.html -->
+      <li><span class="d">Coming soon</span><span><span class="t">Why agents waste inference: measuring re-read tokens across pauses</span><span class="s">How much of an agent&rsquo;s work the model repeats after every pause.</span></span></li>
+      <li><span class="d">Coming soon</span><span><span class="t">Our test harness: recording and replaying real agent traffic</span><span class="s">How we replay coding and research agents at scale.</span></span></li>
+    </ul>
+  </section>
+
+  <section id="access">
+    <p class="lead">We&rsquo;re working with a small number of teams building agents: coding, support, research and voice.</p>
+    <p>If your agents run multi-step tasks and your inference bill is growing, we&rsquo;d like to talk. We&rsquo;ll run your workload on Knot and show you the numbers, side by side.</p>
+    <p>Write to <a class="email" href="mailto:aryankumar@knotai.cloud">aryankumar@knotai.cloud</a>, or <a href="https://cal.com/shivam-singh-krvlu4/30min" rel="noopener">book a call</a>. You can also message Shivam and Aryan on
+      <!-- TODO: personal LinkedIn / X URLs -->
+      <a href="#" rel="noopener">LinkedIn</a> or <a href="#" rel="noopener">X</a>.</p>
+
+    <form class="wl" name="early-access" method="POST" netlify netlify-honeypot="bot-field">
+      <input type="hidden" name="form-name" value="early-access">
+      <p class="hp"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+      <input type="email" name="email" placeholder="name@company.com" autocomplete="email" aria-label="Email address" required>
+      <button type="submit">Join early access</button>
     </form>
+    <p class="wl-msg" id="wl-msg" role="status"></p>
+  </section>
 
-    <form class="wl-form" data-step="enterprise" name="waitlist-enterprise" method="POST"
-          netlify netlify-honeypot="bot-field" hidden>
-      <input type="hidden" name="form-name" value="waitlist-enterprise">
-      <p class="wl-hp"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
-      <h2>Enterprise</h2>
-      <input type="text" name="name" placeholder="Full name" autocomplete="name" required>
-      <input type="email" name="email" placeholder="Work email" autocomplete="email" required>
-      <input type="text" name="company" placeholder="Company" autocomplete="organization" required>
-      <input type="text" name="role" placeholder="Role" autocomplete="organization-title" required>
-      <div class="wl-actions">
-        <button class="wl-back" type="button" data-back>&larr; Back</button>
-        <button class="wl-submit" type="submit">Join the waitlist</button>
-      </div>
-      <p class="wl-err" role="alert" hidden></p>
-    </form>
-
-    <section data-step="done" hidden>
-      <h2>You&rsquo;re on the list.</h2>
-      <p>Thanks. We&rsquo;ll be in touch before we open access, and we&rsquo;ll send you the benchmarks when they&rsquo;re ready.</p>
-      <div class="choice">
-        <button class="chip" type="button" data-close>Close</button>
-      </div>
-    </section>
-  </div>
 </div>
+</main>
+
+<footer>
+  <div class="col">
+    <span>&copy; 2026 Knot AI &middot; <a href="privacy.html">Privacy</a></span>
+    <span class="links">
+      <a href="mailto:aryankumar@knotai.cloud">Email</a>
+      <!-- TODO: real URLs -->
+      <a href="#" rel="noopener">LinkedIn</a>
+      <a href="#" rel="noopener">GitHub</a>
+      <a href="#" rel="noopener">X</a>
+    </span>
+  </div>
+</footer>
 
 <script>
-/* Two-step waitlist modal. Netlify Forms via fetch so the page never
-   navigates; native constraint validation gates the submit event. */
 (function(){
-  var m=document.getElementById('waitlist');
-  if(!m) return;
-  var panel=m.querySelector('.modal-panel'), steps={}, opener=null;
-  m.querySelectorAll('[data-step]').forEach(function(el){ steps[el.dataset.step]=el; });
-
-  function show(k){
-    for(var n in steps) steps[n].hidden = (n!==k);
-    var f=steps[k].querySelector('input:not([type=hidden]):not([name=bot-field]), button');
-    if(f) f.focus();
-  }
-  function open(){
-    opener=document.activeElement;
-    m.hidden=false;
-    document.body.style.overflow='hidden';
-    show('pick');
-  }
-  function close(){
-    m.hidden=true;
-    document.body.style.overflow='';
-    if(opener&&opener.focus) opener.focus();
-  }
-
-  document.querySelectorAll('[data-waitlist]').forEach(function(b){
-    b.addEventListener('click',open);
+  var root=document.documentElement;
+  document.getElementById('mode').addEventListener('click',function(){
+    var t=root.getAttribute('data-theme')==='dark'?'light':'dark';
+    root.setAttribute('data-theme',t);
+    try{localStorage.setItem('theme',t)}catch(e){}
   });
 
-  m.addEventListener('click',function(e){
-    if(e.target===m||e.target.closest('[data-close]')) return close();
-    var go=e.target.closest('[data-go]');
-    if(go) return show(go.dataset.go);
-    if(e.target.closest('[data-back]')) return show('pick');
+  var mb=document.querySelector('.menu-btn'), menu=document.getElementById('menu');
+  mb.addEventListener('click',function(){
+    var o=menu.classList.toggle('open');
+    mb.setAttribute('aria-expanded',o);
+  });
+  menu.addEventListener('click',function(e){
+    if(e.target.closest('a')){menu.classList.remove('open');mb.setAttribute('aria-expanded','false');}
   });
 
-  document.addEventListener('keydown',function(e){
-    if(m.hidden) return;
-    if(e.key==='Escape') return close();
-    if(e.key!=='Tab') return;
-    var f=panel.querySelectorAll('a[href],button:not([disabled]),input:not([type=hidden])');
-    f=Array.prototype.filter.call(f,function(el){ return el.offsetParent!==null; });
-    if(!f.length) return;
-    var first=f[0], lastEl=f[f.length-1];
-    if(e.shiftKey&&document.activeElement===first){ e.preventDefault(); lastEl.focus(); }
-    else if(!e.shiftKey&&document.activeElement===lastEl){ e.preventDefault(); first.focus(); }
-  });
+  /* Sidebar highlight: the section whose top is nearest above the viewport's upper third. */
+  var links=[].slice.call(document.querySelectorAll('.menu li a')),
+      secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))});
+  function spy(){
+    var y=innerHeight*.33, cur=0;
+    secs.forEach(function(el,i){ if(el.getBoundingClientRect().top<=y) cur=i; });
+    if(innerHeight+scrollY>=document.documentElement.scrollHeight-4) cur=secs.length-1;
+    links.forEach(function(a,i){ a.classList.toggle('on',i===cur); });
+  }
+  addEventListener('scroll',spy,{passive:true}); addEventListener('resize',spy); spy();
 
-  m.addEventListener('submit',function(e){
-    e.preventDefault();                                  // fires only if valid
-    var form=e.target,
-        btn=form.querySelector('.wl-submit'),
-        err=form.querySelector('.wl-err'),
-        label=btn.textContent;
-    err.hidden=true; btn.disabled=true; btn.textContent='Sending\u2026';
-    fetch('/',{
-      method:'POST',
-      headers:{'Content-Type':'application/x-www-form-urlencoded'},
-      body:new URLSearchParams(new FormData(form)).toString()
-    }).then(function(r){
-      if(!r.ok) throw new Error(r.status);
-      form.reset(); show('done');
-    }).catch(function(){
-      err.hidden=false;
-      err.textContent='Could not send just now \u2014 please email aryankumar@knotai.cloud.';
-    }).then(function(){
-      btn.disabled=false; btn.textContent=label;
-    });
+  /* Netlify Forms via fetch, so the page never navigates. */
+  var f=document.querySelector('.wl'), msg=document.getElementById('wl-msg');
+  f.addEventListener('submit',function(e){
+    e.preventDefault();
+    var b=f.querySelector('button'); b.disabled=true; msg.textContent='Sending…';
+    fetch('/',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams(new FormData(f)).toString()})
+      .then(function(r){ if(!r.ok) throw 0; f.reset(); msg.textContent='Thanks. You’re on the list.'; })
+      .catch(function(){ msg.textContent='Could not send just now. Please email aryankumar@knotai.cloud.'; })
+      .then(function(){ b.disabled=false; });
   });
-})();
-</script>
-<script>
-/* Hero video: autoplay is the happy path, but a policy block (Safari/iOS
-   Low Power Mode, per-site media settings, extensions) leaves the poster
-   sitting there. Retry when it becomes visible, when the tab returns, and
-   on the first user gesture. Logs the reason so it can be diagnosed. */
-(function(){
-  var v=document.querySelector('.reel video');
-  if(!v) return;
-  var gestures=['pointerdown','touchstart','keydown','wheel','scroll'], done=false;
-
-  function playing(){ return !v.paused && !v.ended && v.readyState>2; }
-  function drop(){
-    if(done) return; done=true;
-    gestures.forEach(function(e){ removeEventListener(e,kick,true); });
-  }
-  function kick(){
-    if(playing()) return drop();
-    var p=v.play();
-    if(p&&p.catch) p.catch(function(e){
-      console.warn('[hero video] play() rejected:',e.name+' \u2014 '+e.message,
-                   '| paused='+v.paused,'readyState='+v.readyState,
-                   'error='+(v.error?v.error.code:'none'));
-    });
-  }
-
-  v.addEventListener('playing',drop);
-  gestures.forEach(function(e){ addEventListener(e,kick,{capture:true,passive:true}); });
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden) kick(); });
-  if(window.IntersectionObserver){
-    new IntersectionObserver(function(es){
-      es.forEach(function(en){ if(en.isIntersecting) kick(); });
-    },{threshold:.15}).observe(v);
-  }
-  addEventListener('load',function(){
-    setTimeout(function(){
-      if(!playing()){
-        console.warn('[hero video] not playing after load \u2014 paused='+v.paused,
-                     'readyState='+v.readyState,'networkState='+v.networkState,
-                     'error='+(v.error?v.error.code:'none'),
-                     '| will retry on first interaction');
-        kick();
-      }
-    },800);
-  });
-})();
-</script>
-<script>
-/* Section fade-ins. Fires once per section at 15% visibility, then stops
-   watching. The hero and the reel are deliberately not in .fade. */
-(function(){
-  var els=document.querySelectorAll('.fade');
-  if(!els.length) return;
-  var still=matchMedia('(prefers-reduced-motion:reduce)');
-  function revealAll(){ for(var i=0;i<els.length;i++) els[i].classList.add('in'); }
-  if(!window.IntersectionObserver||still.matches){ revealAll(); return; }
-  var io=new IntersectionObserver(function(es){
-    es.forEach(function(en){
-      if(!en.isIntersecting) return;
-      en.target.classList.add('in');
-      io.unobserve(en.target);
-    });
-  },{threshold:.15});
-  for(var i=0;i<els.length;i++) io.observe(els[i]);
-  still.addEventListener('change',function(){ if(still.matches){ io.disconnect(); revealAll(); } });
-})();
-</script>
-<script>
-/* "Book a call": the Cal modal can take a beat on a cold connection.
-   Show the wait on the button instead of leaving it looking dead. */
-(function(){
-  var btn=document.getElementById('book-a-call');
-  if(!btn) return;
-  var label=btn.textContent, timer=0, obs=null;
-  function done(){
-    if(!timer) return;
-    clearTimeout(timer); timer=0;
-    btn.textContent=label; btn.removeAttribute('aria-busy');
-    if(obs){ obs.disconnect(); obs=null; }
-  }
-  btn.addEventListener('click',function(){
-    if(timer) return;
-    btn.textContent='Opening…'; btn.setAttribute('aria-busy','true');
-    timer=setTimeout(done,8000);                    // never stick on failure
-    if(window.MutationObserver){
-      obs=new MutationObserver(function(){ if(document.querySelector('cal-modal-box')) done(); });
-      obs.observe(document.body,{childList:true,subtree:true});
-    }
-  });
-  addEventListener('pagehide',done);
 })();
 </script>
 </body>

@@ -41,3 +41,6 @@ Thumbs.db
 desktop.ini
 *.swp
 pricing-2.jpg
+
+# Local tooling config
+.serena/
