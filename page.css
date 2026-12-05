@@ -1,0 +1,26 @@
+/* shared by the sub-pages (privacy, research notes); index.html inlines its own */
+:root{--bg:#FFFFFF;--fg:#1A1A17;--muted:rgba(26,26,23,.64);--link:#0F4D2E;--accent:#0F4D2E;--rule:#E5E5E5;--logo:#0F4D2E;
+ --serif:Newsreader,Georgia,"Times New Roman",serif;--mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+[data-theme="dark"]{--bg:#141512;--fg:#ECE8E1;--muted:rgba(236,232,225,.62);--link:#5FBF8A;--accent:#5FBF8A;--rule:#2A2B27;--logo:#5FBF8A}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 var(--serif);-webkit-font-smoothing:antialiased;animation:in .5s ease-out both}
+@keyframes in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){body{animation:none}}
+.wrap{max-width:680px;margin-inline:auto;padding-inline:24px}
+a{color:var(--link);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+header{padding-block:28px;display:flex;justify-content:space-between;align-items:center;max-width:1000px;margin-inline:auto;padding-inline:24px;font:12px var(--mono)}
+header a{color:var(--muted);text-decoration:none}header a:hover{color:var(--accent)}
+.brand{display:inline-flex;align-items:center;gap:10px;color:var(--logo)!important;font:600 22px var(--serif);letter-spacing:-.02em}
+.mark{width:28px;height:28px;background:var(--logo);-webkit-mask:url(knot-logo.png) center/contain no-repeat;mask:url(knot-logo.png) center/contain no-repeat}
+.mono{font-family:var(--mono)}
+.num{display:block;font:12px var(--mono);color:var(--muted);margin-bottom:10px}
+h1{margin:48px 0 0;font-size:clamp(30px,5vw,40px);font-weight:500;line-height:1.18;letter-spacing:-.015em}
+h2{margin:44px 0 0;font-size:18px;font-weight:600}
+p,li{margin:.9em 0 0}
+.meta{font:12px var(--mono);color:var(--muted);margin-top:14px}
+ul{padding-left:1.3em}
+footer{margin-top:80px;padding-block:28px 56px;border-top:1px solid var(--rule);font:12px var(--mono);color:var(--muted)}
+footer a{color:var(--muted)}
